@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>KIRI Photo Scan</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="header">
+        <h1>KIRI Photo Scan</h1>
+        <p class="sub">
+          Upload <strong>20–300</strong> images, or <strong>one video</strong> (the server samples evenly spaced frames as
+          viewpoints for KIRI Photo Scan). The server calls KIRI using your key from
+          <code>kiri_photo_scan.py</code> or <code>KIRI_API_KEY</code> (not sent to the browser).
+        </p>
+        <p class="sub small">Run: <code>python web_server.py</code> then open this page.</p>
+      </header>
+
+      <section class="card">
+        <label class="drop" id="drop">
+          <input type="file" id="fileInput" accept="image/*" multiple hidden />
+          <span class="drop-text">Click or drop images here</span>
+          <span class="drop-hint">JPG / PNG / WebP</span>
+        </label>
+
+        <label class="drop drop-video" id="dropVideo">
+          <input type="file" id="videoInput" accept="video/*" hidden />
+          <span class="drop-text">Or upload one video</span>
+          <span class="drop-hint">MP4 / WebM / MOV — frames become scan images</span>
+        </label>
+
+        <div class="video-opts" id="videoOpts" hidden>
+          <label class="frame-count">
+            Frames to extract
+            <input type="number" id="frameCount" min="20" max="300" value="60" step="1" />
+            <span class="small">(20–300, evenly spaced along the clip)</span>
+          </label>
+        </div>
+
+        <div class="toolbar">
+          <span id="count" class="count">0 images</span>
+          <button type="button" id="clearBtn" class="btn secondary" disabled>Clear</button>
+          <button type="button" id="uploadBtn" class="btn primary" disabled>Upload &amp; start scan</button>
+        </div>
+
+        <div id="uploadProgress" class="progress-wrap hidden" aria-hidden="true">
+          <div class="progress-label" id="progressLabel">Uploading…</div>
+          <div class="progress-track">
+            <div id="progressBar" class="progress-bar" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="options">
+          <label>
+            Model quality
+            <select id="modelQuality">
+              <option value="0">High</option>
+              <option value="1">Medium</option>
+              <option value="2">Low</option>
+              <option value="3">Ultra</option>
+            </select>
+          </label>
+          <label>
+            Texture
+            <select id="textureQuality">
+              <option value="0">4K</option>
+              <option value="1">2K</option>
+              <option value="2">1K</option> 
+              <option value="3">8K</option>
+            </select>
+          </label>
+          <label>
+            Export format
+            <select id="fileFormat">
+              <option value="GLB">GLB</option>
+              <option value="OBJ">OBJ</option>
+              <option value="FBX">FBX</option>
+              <option value="STL">STL</option>
+              <option value="PLY">PLY</option>
+              <option value="GLTF">GLTF</option>
+              <option value="USDZ">USDZ</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="toggles">
+          <label class="check">
+            <input type="checkbox" id="isMask" />
+            Auto object masking
+          </label>
+          <label class="check">
+            <input type="checkbox" id="textureSmoothing" />
+            Texture smoothing
+          </label>
+        </div>
+
+        <div id="previews" class="previews"></div>
+
+        <p id="statusLine" class="status" role="status"></p>
+        <footer id="actions" class="actions hidden">
+          <a id="downloadLink" class="download-link" href="#" target="_blank" rel="noopener"
+            >Download ZIP (link expires in ~60 min)</a
+          >
+        </footer>
+      </section>
+    </div>
+    <script src="/app.js"></script>
+  </body>
+</html>
