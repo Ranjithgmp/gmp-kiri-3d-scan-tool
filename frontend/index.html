@@ -11,11 +11,11 @@
       <header class="header">
         <h1>KIRI Photo Scan</h1>
         <p class="sub">
-          Upload <strong>20–300</strong> images, or <strong>one video</strong> (the server samples evenly spaced frames as
-          viewpoints for KIRI Photo Scan). The server calls KIRI using your key from
+          Get a <strong>3D model</strong> (e.g. GLB): upload <strong>20–300</strong> photos, or <strong>one video</strong>
+          — the server extracts evenly spaced frames as viewpoints and sends them to KIRI. Your API key stays in
           <code>kiri_photo_scan.py</code> or <code>KIRI_API_KEY</code> (not sent to the browser).
         </p>
-        <p class="sub small">Run: <code>python web_server.py</code> then open this page.</p>
+        <p class="sub small">Run: <code>python web_server.py</code> → open this page → upload video or images → download ZIP → open the GLB in a 3D viewer.</p>
       </header>
 
       <section class="card">
@@ -101,7 +101,7 @@
         <p id="statusLine" class="status" role="status"></p>
         <footer id="actions" class="actions hidden">
           <a id="downloadLink" class="download-link" href="#" target="_blank" rel="noopener"
-            >Download ZIP (link expires in ~60 min)</a
+            >Download 3D model ZIP (GLB inside — link expires in ~60 min)</a
           >
         </footer>
       </section>

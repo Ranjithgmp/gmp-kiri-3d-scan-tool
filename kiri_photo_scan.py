@@ -1,14 +1,20 @@
 """
-KIRI Engine Photo Scan: upload images -> poll status -> download zipped 3D model.
+KIRI Engine Photo Scan: build a 3D model from photos or from a video.
+
+Flow:
+  • Images (20–300): upload directly to KIRI Photo Scan.
+  • Video: sample evenly spaced frames (different times = viewpoints), then same API.
+  • Result: poll status -> download ZIP containing your 3D export (e.g. GLB) for viewing in any glTF viewer.
 
 Requires: pip install requests
-Optional (video -> frames): pip install opencv-python-headless
+Video input: pip install opencv-python-headless (used by web_server and CLI --video)
 Set API_KEY in this file or environment variable KIRI_API_KEY (see _api_key()).
 
-Web UI (browser upload): run web_server.py, open http://127.0.0.1:5000
+Web UI (video or images): run web_server.py, open http://127.0.0.1:5000
+  Use “Or upload one video”, set frame count, Upload & start scan, then download ZIP and open the GLB.
 
 CLI: python kiri_photo_scan.py img1.jpg ...  OR  put images in ./photos/
-     python kiri_photo_scan.py --video clip.mp4 [--frames 60]
+     python kiri_photo_scan.py --video clip.mp4 --frames 60
 
 MIN_IMAGES / MAX_IMAGES match KIRI's Photo Scan API (20–300 images). Fewer images often return HTTP 500 from their servers.
 """
@@ -16,6 +22,7 @@ MIN_IMAGES / MAX_IMAGES match KIRI's Photo Scan API (20–300 images). Fewer ima
 from __future__ import annotations
 
 import argparse
+import re
 import os
 import shutil
 import sys
@@ -81,6 +88,16 @@ def _parse_kiri_response(r: requests.Response) -> dict:
     return body
 
 
+def _kiri_data(body: dict) -> dict:
+    """Successful JSON envelope (`ok` + `data` object). API may use code 0 or 200."""
+    if not body.get("ok"):
+        raise RuntimeError(f"KIRI error: {body}")
+    data = body.get("data")
+    if not isinstance(data, dict):
+        raise RuntimeError(f"KIRI error: {body}")
+    return data
+
+
 def upload_photo_scan_streams(
     named_streams: list[tuple[str, object]],
     *,
@@ -115,10 +132,10 @@ def upload_photo_scan_streams(
     }
     r = requests.post(url, headers=_headers(), files=files, data=data, timeout=600)
     body = _parse_kiri_response(r)
-
-    if not body.get("ok") or body.get("code") != 0:
+    data = _kiri_data(body)
+    if not data.get("serialize"):
         raise RuntimeError(f"Upload failed: {body}")
-    return str(body["data"]["serialize"])
+    return str(data["serialize"])
 
 
 def upload_photo_scan(
@@ -164,9 +181,10 @@ def get_status(serialize: str) -> int:
         timeout=120,
     )
     body = _parse_kiri_response(r)
-    if not body.get("ok") or body.get("code") != 0:
+    data = _kiri_data(body)
+    if "status" not in data:
         raise RuntimeError(f"getStatus failed: {body}")
-    return int(body["data"]["status"])
+    return int(data["status"])
 
 
 def get_model_zip_url(serialize: str) -> str:
@@ -177,9 +195,11 @@ def get_model_zip_url(serialize: str) -> str:
         timeout=120,
     )
     body = _parse_kiri_response(r)
-    if not body.get("ok") or body.get("code") != 0:
+    data = _kiri_data(body)
+    url = data.get("modelUrl")
+    if not url:
         raise RuntimeError(f"getModelZip failed: {body}")
-    return str(body["data"]["modelUrl"])
+    return str(url)
 
 
 def wait_and_download(
@@ -322,8 +342,9 @@ def upload_photo_scan_from_video(
     texture_smoothing: int = 0,
 ) -> tuple[str, list[pathlib.Path]]:
     """
-    Extract frames to a temp directory, upload to KIRI, return (serialize, frame_paths).
-    Caller may delete the parent of frame_paths[0] after upload if desired.
+    Video input path: extract frames, upload to KIRI Photo Scan, get a job id for the 3D model.
+
+    Returns (serialize, frame_paths). After upload succeeds, delete frame_paths[0].parent to free disk.
     """
     paths = extract_frames_from_video(video_path, None, num_frames=num_frames)
     tmp_root = paths[0].parent
@@ -342,6 +363,31 @@ def upload_photo_scan_from_video(
         raise
 
 
+def _clean_video_positionals(
+    paths: list[pathlib.Path],
+) -> tuple[list[pathlib.Path], int | None]:
+    """
+    Drop mistaken "optional" syntax copied from help text.
+
+    Users often type literal `[` `]` around `--frames N`. On PowerShell, `[--frames 60]`
+    becomes two argv tokens `[--frames` and `60]`, which argparse treats as image paths.
+    """
+    override_frames: int | None = None
+    out: list[pathlib.Path] = []
+    for p in paths:
+        name = p.name
+        if name in ("[", "]"):
+            continue
+        if name.startswith("[--frames"):
+            continue
+        m = re.fullmatch(r"(\d+)\]", name)
+        if m:
+            override_frames = int(m.group(1))
+            continue
+        out.append(p)
+    return out, override_frames
+
+
 def main() -> None:
     if len(sys.argv) < 2:
         folder = pathlib.Path("photos")
@@ -358,7 +404,8 @@ def main() -> None:
             f"      {folder.resolve()}\n"
             "    then run this command again with no arguments, OR\n"
             "  - Pass paths: python kiri_photo_scan.py img1.jpg img2.jpg ...\n"
-            "  - Or video: python kiri_photo_scan.py --video clip.mp4 [--frames 60]\n\n"
+            "  - Or video: python kiri_photo_scan.py --video clip.mp4 --frames 60\n"
+            "    (do not type square brackets; on PowerShell they break --frames.)\n\n"
             "Configure API key in kiri_photo_scan.py (API_KEY) or set KIRI_API_KEY.\n"
         )
 
@@ -403,6 +450,10 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.video is not None:
+        cleaned, frame_override = _clean_video_positionals(list(args.images))
+        if frame_override is not None:
+            args.frames = frame_override
+        args.images = cleaned
         if args.images:
             print("Error: use either --video or image paths, not both.", file=sys.stderr)
             sys.exit(1)
